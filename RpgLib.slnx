@@ -1,0 +1,4 @@
+<Solution>
+  <Project Path="RpgLib.Tests/RpgLib.Tests.csproj" />
+  <Project Path="RpgLib/RpgLib.csproj" />
+</Solution>
