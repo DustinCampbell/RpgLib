@@ -1561,7 +1561,7 @@ namespace RpgLIb.Tests
         [Fact]
         public void SubtractionOperator_WithInsufficientFunds_ThrowsArgumentOutOfRangeException()
         {
-            var money = new RpgMoney(10, 20, 30, 40);
+            var money = new RpgMoney(5, 10, 15, 20);
             var coinValue = CoinValue.PP(15);
 
             Assert.Throws<System.ArgumentOutOfRangeException>(() => money - coinValue);
@@ -1586,6 +1586,539 @@ namespace RpgLIb.Tests
             Assert.Equal(15, result.GP.Value);
             Assert.Equal(20, result.SP.Value);
             Assert.Equal(40, result.CP.Value);
+        }
+
+        // New tests for missing coverage
+
+        [Fact]
+        public void Zero_StaticField_HasAllZeroValues()
+        {
+            Assert.Equal(0, RpgMoney.Zero.PP.Value);
+            Assert.Equal(0, RpgMoney.Zero.GP.Value);
+            Assert.Equal(0, RpgMoney.Zero.SP.Value);
+            Assert.Equal(0, RpgMoney.Zero.CP.Value);
+            Assert.False(RpgMoney.Zero.AutoBalance);
+        }
+
+        [Fact]
+        public void Constructor_WithAutoBalanceFalse_DoesNotBalance()
+        {
+            var money = new RpgMoney(0, 0, 0, 1000, false);
+
+            Assert.Equal(0, money.PP.Value);
+            Assert.Equal(0, money.GP.Value);
+            Assert.Equal(0, money.SP.Value);
+            Assert.Equal(1000, money.CP.Value);
+            Assert.False(money.AutoBalance);
+        }
+
+        [Fact]
+        public void Constructor_WithAutoBalanceTrue_AutomaticallyBalances()
+        {
+            var money = new RpgMoney(0, 0, 0, 1000, true);
+
+            Assert.Equal(1, money.PP.Value);
+            Assert.Equal(0, money.GP.Value);
+            Assert.Equal(0, money.SP.Value);
+            Assert.Equal(0, money.CP.Value);
+            Assert.True(money.AutoBalance);
+        }
+
+        [Theory]
+        [InlineData(0, 0, 0, 2567, 2, 5, 6, 7)]
+        [InlineData(0, 15, 0, 0, 1, 5, 0, 0)]
+        [InlineData(0, 0, 25, 0, 0, 2, 5, 0)]
+        [InlineData(1, 2, 3, 4, 1, 2, 3, 4)]
+        [InlineData(0, 0, 0, 0, 0, 0, 0, 0)]
+        public void Constructor_WithAutoBalanceTrue_BalancesToMinimumCoins(int pp, int gp, int sp, int cp, int expectedPP, int expectedGP, int expectedSP, int expectedCP)
+        {
+            var money = new RpgMoney(pp, gp, sp, cp, true);
+
+            Assert.Equal(expectedPP, money.PP.Value);
+            Assert.Equal(expectedGP, money.GP.Value);
+            Assert.Equal(expectedSP, money.SP.Value);
+            Assert.Equal(expectedCP, money.CP.Value);
+            Assert.True(money.AutoBalance);
+        }
+
+        [Theory]
+        [InlineData(-1, 0, 0, 0, true)]
+        [InlineData(0, -1, 0, 0, true)]
+        [InlineData(0, 0, -1, 0, true)]
+        [InlineData(0, 0, 0, -1, true)]
+        public void Constructor_WithAutoBalanceAndNegativeValues_ThrowsArgumentOutOfRangeException(int pp, int gp, int sp, int cp, bool autoBalance)
+        {
+            Assert.Throws<System.ArgumentOutOfRangeException>(() => new RpgMoney(pp, gp, sp, cp, autoBalance));
+        }
+
+        [Theory]
+        [InlineData(0, 0, 0, 2567, 2, 5, 6, 7)]
+        [InlineData(0, 15, 0, 0, 1, 5, 0, 0)]
+        [InlineData(0, 0, 25, 0, 0, 2, 5, 0)]
+        [InlineData(1, 2, 3, 4, 1, 2, 3, 4)]
+        [InlineData(0, 0, 0, 0, 0, 0, 0, 0)]
+        [InlineData(0, 0, 0, 10000, 10, 0, 0, 0)]
+        [InlineData(0, 0, 1000, 0, 10, 0, 0, 0)]
+        [InlineData(0, 100, 0, 0, 10, 0, 0, 0)]
+        public void Balance_ConvertsToMinimumCoins(int pp, int gp, int sp, int cp, int expectedPP, int expectedGP, int expectedSP, int expectedCP)
+        {
+            var money = new RpgMoney(pp, gp, sp, cp);
+
+            var balanced = money.Balance();
+
+            Assert.Equal(expectedPP, balanced.PP.Value);
+            Assert.Equal(expectedGP, balanced.GP.Value);
+            Assert.Equal(expectedSP, balanced.SP.Value);
+            Assert.Equal(expectedCP, balanced.CP.Value);
+        }
+
+        [Fact]
+        public void Balance_PreservesAutoBalanceFlag_WhenFalse()
+        {
+            var money = new RpgMoney(0, 0, 0, 1000, false);
+
+            var balanced = money.Balance();
+
+            Assert.False(balanced.AutoBalance);
+        }
+
+        [Fact]
+        public void Balance_PreservesAutoBalanceFlag_WhenTrue()
+        {
+            var money = new RpgMoney(0, 0, 0, 2000, true);
+
+            var balanced = money.Balance();
+
+            Assert.True(balanced.AutoBalance);
+            Assert.Equal(2, balanced.PP.Value);
+        }
+
+        [Fact]
+        public void Balance_PreservesTotalValue()
+        {
+            var money = new RpgMoney(1, 25, 37, 123);
+            int originalTotal = money.GetTotalValueInCP();
+
+            var balanced = money.Balance();
+
+            Assert.Equal(originalTotal, balanced.GetTotalValueInCP());
+        }
+
+        [Fact]
+        public void AutoBalanceFlag_Add_MaintainsBalance()
+        {
+            var money1 = new RpgMoney(0, 0, 0, 600, true);
+            var money2 = new RpgMoney(0, 0, 0, 500, false);
+
+            var result = money1 + money2;
+
+            // 1100 CP = 1 PP + 1 GP
+            Assert.Equal(1, result.PP.Value);
+            Assert.Equal(1, result.GP.Value);
+            Assert.Equal(0, result.SP.Value);
+            Assert.Equal(0, result.CP.Value);
+            Assert.True(result.AutoBalance);
+        }
+
+        [Fact]
+        public void AutoBalance_Subtract_MaintainsBalance()
+        {
+            var money = new RpgMoney(1, 0, 0, 0, true);  // 1 PP
+
+            RpgMoney result;
+            bool success = money.TrySubtract(CoinValue.CP(123), out result);
+
+            Assert.True(success);
+            // 877 CP = 0 PP + 8 GP + 7 SP + 7 CP
+            Assert.Equal(0, result.PP.Value);
+            Assert.Equal(8, result.GP.Value);
+            Assert.Equal(7, result.SP.Value);
+            Assert.Equal(7, result.CP.Value);
+            Assert.True(result.AutoBalance);
+        }
+
+        [Fact]
+        public void AdditionOperator_WithTwoRpgMoney_WithAutoBalance_Balances()
+        {
+            var money1 = new RpgMoney(0, 0, 0, 500, true);  // Balanced to 0 PP + 5 GP
+            var money2 = new RpgMoney(0, 0, 0, 500, false);
+
+            var result = money1 + money2;
+
+            // money1 after balancing: 0 PP + 5 GP (500 CP)
+            // money1 + money2: 0 PP + 5 GP + (0 PP + 0 GP + 0 SP + 500 CP) = 0 PP + 5 GP + 0 SP + 500 CP
+            // With autoBalance=true, this gets rebalanced: 1000 CP total = 1 PP + 0 GP + 0 SP + 0 CP
+            Assert.Equal(1, result.PP.Value);
+            Assert.Equal(0, result.GP.Value);
+            Assert.Equal(0, result.SP.Value);
+            Assert.Equal( 0, result.CP.Value);
+        }
+
+        // Comparison Operators Tests
+
+        [Fact]
+        public void EqualityOperator_SameValues_ReturnsTrue()
+        {
+            var money1 = new RpgMoney(10, 20, 30, 40);
+            var money2 = new RpgMoney(10, 20, 30, 40);
+
+            Assert.True(money1 == money2);
+        }
+
+        [Fact]
+        public void EqualityOperator_DifferentValues_ReturnsFalse()
+        {
+            var money1 = new RpgMoney(10, 20, 30, 40);
+            var money2 = new RpgMoney(11, 20, 30, 40);
+
+            Assert.False(money1 == money2);
+        }
+
+        [Fact]
+        public void EqualityOperator_EqualTotalValue_DifferentCoins_ReturnsFalse()
+        {
+            var money1 = new RpgMoney(1, 0, 0, 0);    // 1 PP = 1000 CP
+            var money2 = new RpgMoney(0, 10, 0, 0);   // 10 GP = 1000 CP
+
+            Assert.False(money1 == money2);
+        }
+
+        [Fact]
+        public void InequalityOperator_SameValues_ReturnsFalse()
+        {
+            var money1 = new RpgMoney(10, 20, 30, 40);
+            var money2 = new RpgMoney(10, 20, 30, 40);
+
+            Assert.False(money1 != money2);
+        }
+
+        [Fact]
+        public void InequalityOperator_DifferentValues_ReturnsTrue()
+        {
+            var money1 = new RpgMoney(10, 20, 30, 40);
+            var money2 = new RpgMoney(11, 20, 30, 40);
+
+            Assert.True(money1 != money2);
+        }
+
+        [Fact]
+        public void InequalityOperator_EqualTotalValue_DifferentCoins_ReturnsTrue()
+        {
+            var money1 = new RpgMoney(1, 0, 0, 0);    // 1 PP = 1000 CP
+            var money2 = new RpgMoney(0, 10, 0, 0);   // 10 GP = 1000 CP
+
+            Assert.True(money1 != money2);
+        }
+
+        [Fact]
+        public void LessThanOperator_LesserValue_ReturnsTrue()
+        {
+            var money1 = new RpgMoney(0, 1, 0, 0);    // 100 CP
+            var money2 = new RpgMoney(1, 0, 0, 0);    // 1000 CP
+
+            Assert.True(money1 < money2);
+        }
+
+        [Fact]
+        public void LessThanOperator_GreaterValue_ReturnsFalse()
+        {
+            var money1 = new RpgMoney(1, 0, 0, 0);    // 1000 CP
+            var money2 = new RpgMoney(0, 1, 0, 0);    // 100 CP
+
+            Assert.False(money1 < money2);
+        }
+
+        [Fact]
+        public void LessThanOperator_EqualValue_ReturnsFalse()
+        {
+            var money1 = new RpgMoney(1, 0, 0, 0);    // 1 PP = 1000 CP
+            var money2 = new RpgMoney(0, 10, 0, 0);   // 10 GP = 1000 CP
+
+            Assert.False(money1 < money2);
+        }
+
+        [Fact]
+        public void LessThanOrEqualOperator_LesserValue_ReturnsTrue()
+        {
+            var money1 = new RpgMoney(0, 1, 0, 0);    // 100 CP
+            var money2 = new RpgMoney(1, 0, 0, 0);    // 1000 CP
+
+            Assert.True(money1 <= money2);
+        }
+
+        [Fact]
+        public void LessThanOrEqualOperator_EqualValue_ReturnsTrue()
+        {
+            var money1 = new RpgMoney(1, 0, 0, 0);    // 1 PP = 1000 CP
+            var money2 = new RpgMoney(0, 10, 0, 0);   // 10 GP = 1000 CP
+
+            Assert.True(money1 <= money2);
+        }
+
+        [Fact]
+        public void LessThanOrEqualOperator_GreaterValue_ReturnsFalse()
+        {
+            var money1 = new RpgMoney(1, 0, 0, 0);    // 1000 CP
+            var money2 = new RpgMoney(0, 1, 0, 0);    // 100 CP
+
+            Assert.False(money1 <= money2);
+        }
+
+        [Fact]
+        public void GreaterThanOperator_GreaterValue_ReturnsTrue()
+        {
+            var money1 = new RpgMoney(1, 0, 0, 0);    // 1000 CP
+            var money2 = new RpgMoney(0, 1, 0, 0);    // 100 CP
+
+            Assert.True(money1 > money2);
+        }
+
+        [Fact]
+        public void GreaterThanOperator_LesserValue_ReturnsFalse()
+        {
+            var money1 = new RpgMoney(0, 1, 0, 0);    // 100 CP
+            var money2 = new RpgMoney(1, 0, 0, 0);    // 1000 CP
+
+            Assert.False(money1 > money2);
+        }
+
+        [Fact]
+        public void GreaterThanOperator_EqualValue_ReturnsFalse()
+        {
+            var money1 = new RpgMoney(1, 0, 0, 0);    // 1 PP = 1000 CP
+            var money2 = new RpgMoney(0, 10, 0, 0);   // 10 GP = 1000 CP
+
+            Assert.False(money1 > money2);
+        }
+
+        [Fact]
+        public void GreaterThanOrEqualOperator_LesserValue_ReturnsFalse_Additional()
+        {
+            var money1 = new RpgMoney(0, 1, 0, 0);    // 100 CP
+            var money2 = new RpgMoney(1, 0, 0, 0);    // 1000 CP
+
+            Assert.False(money1 >= money2);
+        }
+
+        // RpgMoney to RpgMoney operator tests
+
+        [Fact]
+        public void AdditionOperator_WithTwoRpgMoney_AddsCorrectly()
+        {
+            var money1 = new RpgMoney(5, 10, 15, 20);
+            var money2 = new RpgMoney(3, 7, 11, 13);
+
+            var result = money1 + money2;
+
+            Assert.Equal(8, result.PP.Value);
+            Assert.Equal(17, result.GP.Value);
+            Assert.Equal(26, result.SP.Value);
+            Assert.Equal(33, result.CP.Value);
+        }
+
+        [Fact]
+        public void AdditionOperator_WithTwoRpgMoney_PreservesAutoBalance()
+        {
+            var money1 = new RpgMoney(5, 10, 15, 20, false);
+            var money2 = new RpgMoney(3, 7, 11, 13, false);
+
+            var result = money1 + money2;
+
+            Assert.False(result.AutoBalance);
+        }
+
+        [Fact]
+        public void SubtractionOperator_WithTwoRpgMoney_SubtractsCorrectly()
+        {
+            var money1 = new RpgMoney(10, 20, 30, 40);
+            var money2 = new RpgMoney(5, 10, 15, 20);
+
+            var result = money1 - money2;
+
+            Assert.Equal(5, result.PP.Value);
+            Assert.Equal(10, result.GP.Value);
+            Assert.Equal(15, result.SP.Value);
+            Assert.Equal(20, result.CP.Value);
+        }
+
+        [Fact]
+        public void SubtractionOperator_WithTwoRpgMoney_InsufficientFunds_ThrowsArgumentOutOfRangeException()
+        {
+            var money1 = new RpgMoney(5, 10, 15, 20);
+            var money2 = new RpgMoney(10, 20, 30, 40);
+
+            Assert.Throws<System.ArgumentOutOfRangeException>(() => money1 - money2);
+        }
+
+        [Fact]
+        public void SubtractionOperator_WithTwoRpgMoney_ExactAmount_ReturnsZero()
+        {
+            var money1 = new RpgMoney(5, 10, 15, 20);
+            var money2 = new RpgMoney(5, 10, 15, 20);
+
+            var result = money1 - money2;
+
+            Assert.Equal(0, result.PP.Value);
+            Assert.Equal(0, result.GP.Value);
+            Assert.Equal(0, result.SP.Value);
+            Assert.Equal(0, result.CP.Value);
+        }
+
+        // AutoBalance edge cases
+
+        [Fact]
+        public void AutoBalance_SubtractRpgMoney_MaintainsBalance()
+        {
+            var money1 = new RpgMoney(1, 0, 0, 0, true);  // 1 PP = 1000 CP
+            var money2 = new RpgMoney(0, 0, 0, 123, false);
+
+            var result = money1 - money2;
+
+            // 877 CP = 0 PP + 8 GP + 7 SP + 7 CP
+            Assert.Equal(0, result.PP.Value);
+            Assert.Equal(8, result.GP.Value);
+            Assert.Equal(7, result.SP.Value);
+            Assert.Equal(7, result.CP.Value);
+            Assert.True(result.AutoBalance);
+        }
+
+        [Fact]
+        public void AutoBalance_TrySubtract_InsufficientFunds_ReturnsFalse()
+        {
+            var money = new RpgMoney(0, 5, 0, 0, true);  // 5 GP = 500 CP
+            RpgMoney result;
+
+            bool success = money.TrySubtract(CoinValue.CP(501), out result);
+
+            Assert.False(success);
+            Assert.Equal(0, result.PP.Value);
+            Assert.Equal(0, result.GP.Value);
+            Assert.Equal(0, result.SP.Value);
+            Assert.Equal(0, result.CP.Value);
+        }
+
+        [Fact]
+        public void AutoBalance_TrySubtractRpgMoney_InsufficientFunds_ReturnsFalse()
+        {
+            var money1 = new RpgMoney(0, 5, 0, 0, true);  // 5 GP = 500 CP
+            var money2 = new RpgMoney(0, 0, 0, 501, false);
+            RpgMoney result;
+
+            bool success = money1.TrySubtract(money2, out result);
+
+            Assert.False(success);
+            Assert.Equal(0, result.PP.Value);
+            Assert.Equal(0, result.GP.Value);
+            Assert.Equal(0, result.SP.Value);
+            Assert.Equal(0, result.CP.Value);
+        }
+
+        [Fact]
+        public void AutoBalance_WithMethod_MaintainsBalance()
+        {
+            var money = new RpgMoney(0, 0, 0, 1234, true);  // Balanced to 1 PP + 2 GP + 3 SP + 4 CP
+
+            var result = money.With(CoinValue.GP(5));
+
+            // Should rebalance: 1 PP + 5 GP + 3 SP + 4 CP = 1534 CP = 1 PP + 5 GP + 3 SP + 4 CP (already balanced)
+            Assert.Equal(1, result.PP.Value);
+            Assert.Equal(5, result.GP.Value);
+            Assert.Equal(3, result.SP.Value);
+            Assert.Equal(4, result.CP.Value);
+            Assert.True(result.AutoBalance);
+        }
+
+        [Fact]
+        public void AutoBalance_MixedOperations_FirstAutoBalanced_SecondNot()
+        {
+            var money1 = new RpgMoney(0, 0, 0, 600, true);   // 6 GP
+            var money2 = new RpgMoney(0, 0, 0, 500, false);  // 500 CP
+
+            var result = money1 + money2;
+
+            // Result should maintain autoBalance=true and be balanced
+            Assert.Equal(1, result.PP.Value);
+            Assert.Equal(1, result.GP.Value);
+            Assert.Equal(0, result.SP.Value);
+            Assert.Equal(0, result.CP.Value);
+            Assert.True(result.AutoBalance);
+        }
+
+        [Fact]
+        public void AutoBalance_MixedOperations_FirstNot_SecondAutoBalanced()
+        {
+            var money1 = new RpgMoney(0, 0, 0, 500, false);  // 500 CP
+            var money2 = new RpgMoney(0, 0, 0, 600, true);   // 6 GP
+
+            var result = money1 + money2;
+
+            // Result should take autoBalance from first operand
+            Assert.Equal(0, result.PP.Value);
+            Assert.Equal(6, result.GP.Value);
+            Assert.Equal(0, result.SP.Value);
+            Assert.Equal(500, result.CP.Value);
+            Assert.False(result.AutoBalance);
+        }
+
+        // CompareTo additional tests
+
+        [Fact]
+        public void CompareTo_LesserValue_ReturnsNegative()
+        {
+            var money1 = new RpgMoney(0, 1, 0, 0);    // 100 CP
+            var money2 = new RpgMoney(1, 0, 0, 0);    // 1000 CP
+
+            int result = money1.CompareTo(money2);
+
+            Assert.True(result < 0);
+            Assert.Equal(-1, result);  // Should return -1 for less than
+        }
+
+        [Fact]
+        public void CompareTo_GreaterValue_ReturnsPositive()
+        {
+            var money1 = new RpgMoney(1, 0, 0, 0);    // 1000 CP
+            var money2 = new RpgMoney(0, 1, 0, 0);    // 100 CP
+
+            int result = money1.CompareTo(money2);
+
+            Assert.True(result > 0);
+            Assert.Equal(1, result);  // Should return 1 for greater than
+        }
+
+        // ToString with culture tests
+
+        [Fact]
+        public void ToString_GeneralFormat_WithCulture_FormatsNumbers()
+        {
+            var money = new RpgMoney(0, 1234, 0, 0);
+            var germanCulture = new System.Globalization.CultureInfo("de-DE");
+
+            string result = money.ToString("G", germanCulture);
+
+            Assert.Equal("1.234 gp", result);
+        }
+
+        [Fact]
+        public void ToString_FullFormat_WithCulture_FormatsNumbers()
+        {
+            var money = new RpgMoney(0, 1234, 0, 0);
+            var germanCulture = new System.Globalization.CultureInfo("de-DE");
+
+            string result = money.ToString("F", germanCulture);
+
+            Assert.Equal("1.234 gold", result);
+        }
+
+        [Fact]
+        public void ToString_ValueFormat_WithCulture_FormatsNumbers()
+        {
+            var money = new RpgMoney(5, 10, 15, 20);
+            var germanCulture = new System.Globalization.CultureInfo("de-DE");
+
+            string result = money.ToString("V", germanCulture);
+
+            Assert.Equal("6.170 cp", result);
         }
     }
 }
